@@ -1,6 +1,8 @@
 # 星门之外 · Beyond the Gate
 
-为 Windows x64 上已安装的 Codex 加一段有声启动动画。穿过机械巨环后，星空扫描逐步显出图标和字标，随后进入 Codex。右上角可以随时跳过。
+为已安装的 Codex 加一段有声启动动画。穿过机械巨环后，星空扫描逐步显出图标和字标，随后进入 Codex。右上角可以随时跳过。
+
+桌面启动器目前只支持 **Windows x64**。macOS 和 Linux 用户可下载源码，在浏览器中打开 `prototype/v6-voice-preview/index.html` 查看动画原型。
 
 ## 演示
 
