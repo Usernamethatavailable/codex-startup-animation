@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex 开机动画 · 声音对比</title>
+  <style>
+    :root {
+      color-scheme: dark; color: #e6edf5; background: #080b10;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      --page-inline: 24px; --page-block: 25px; --page-chrome: 154px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; overflow: hidden; }
+    main {
+      width: min(100%, 1312px, calc(max(120px, 100dvh - var(--page-chrome)) * 16 / 9 + 2 * var(--page-inline)));
+      margin: auto; padding: var(--page-block) var(--page-inline);
+    }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 7px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 620; }
+    .meta, #description { color: #a8b6c3; font-size: 14px; }
+    #stage { position: relative; isolation: isolate; background: #02050b; aspect-ratio: 16 / 9; border: 1px solid #29353f; overflow: hidden; }
+    #splash { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    canvas { display: block; width: 100%; height: 100%; object-fit: fill; }
+    #workspace {
+      position: absolute; inset: 0; display: grid;
+      grid-template-columns: minmax(126px, 17.5%) 1fr;
+      background: #080c14; color: #e9edf4;
+    }
+    #workspace-backdrop {
+      position: absolute; inset: 0; pointer-events: none;
+      background: url(../v5/ring-backdrop.png) center / cover no-repeat;
+      filter: blur(5px) saturate(.78); opacity: .4;
+    }
+    #workspace aside { position: relative; padding: clamp(12px, 2vw, 26px); background: #0d111bcf; border-right: 1px solid #242d3b; }
+    .workspace-label { font-size: 12px; color: #a7b2c0; }
+    .workspace-item { display: block; margin-top: 10px; padding: 7px 9px; border-radius: 5px; background: #232b36; font-size: 13px; }
+    .chat { position: relative; display: grid; align-content: center; justify-items: center; gap: clamp(8px, 1.3vw, 15px); padding: 12px; }
+    .chat h2 { margin: 0; font-size: clamp(13px, 1.7vw, 23px); font-weight: 550; }
+    .chat textarea {
+      color: inherit; background: #151a24eb; border: 1px solid #394654; border-radius: 10px;
+      width: min(82%, 548px); min-height: clamp(42px, 6vw, 70px); resize: none;
+      padding: clamp(8px, 1.2vw, 14px); font: inherit; font-size: clamp(11px, 1.3vw, 15px);
+    }
+    .chat textarea:focus-visible { outline: 2px solid #8fc2df; outline-offset: 1px; }
+    button {
+      min-height: 40px; padding: 8px 13px; border: 1px solid #3b4b5a; border-radius: 5px;
+      color: #e7eff5; background: #18212b; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: #263749; }
+    button:focus-visible { outline: 2px solid #a2d9ff; outline-offset: 2px; }
+    #skip {
+      position: absolute; z-index: 2; top: clamp(8px, 1.8vw, 25px); right: clamp(8px, 1.8vw, 25px);
+      min-width: clamp(92px, 12vw, 124px); min-height: clamp(42px, 6.1vw, 50px);
+      color: #e5f4ff; font-size: 16px; font-weight: 600;
+      background: #0d1a27ed; border-color: #486d86; box-shadow: 0 0 18px #3179ab38;
+    }
+    #skip:hover { background: #19344a; border-color: #88bbdb; }
+    #start {
+      position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      padding: 9px 20px; color: #eff7ff; background: #101b28ef; border-color: #8ab7d5;
+      box-shadow: 0 0 28px #32659746; white-space: nowrap;
+    }
+    #start:hover { background: #243e55; }
+    #progress { position: absolute; inset: auto 0 0; height: 2px; background: #334a5a58; }
+    #progress span { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; background: #8dd4f3; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+    .mixes { display: flex; flex-wrap: wrap; gap: 8px; }
+    .mixes button[aria-pressed="true"] { border-color: #92c5e3; background: #22364a; color: #f2f8fd; }
+    .transport { margin-left: auto; display: flex; gap: 8px; }
+    #description { margin: 10px 0 0; line-height: 1.65; }
+    #description:empty { display: none; }
+    .sr-only { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 680px) {
+      :root { --page-inline: 12px; --page-block: 17px; --page-chrome: 142px; }
+      .transport { margin-left: 0; }
+    }
+    @media (max-width: 470px) {
+      #workspace { grid-template-columns: 79px 1fr; }
+      #workspace aside { padding: 9px 6px; }
+      .workspace-item { font-size: 10px; padding: 5px 3px; }
+      .chat textarea { width: 94%; }
+    }
+    @media (max-height: 400px) {
+      :root { --page-block: 8px; --page-chrome: 117px; }
+    }
+    html[data-launcher] main { width: 100%; padding: 0; }
+    html[data-launcher] #stage,
+    #stage[data-state="playing"]:has(#splash:not([hidden])) {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      aspect-ratio: auto;
+      border: 0;
+    }
+    @media (max-aspect-ratio: 6/5) {
+      html[data-launcher] canvas,
+      #stage[data-state="playing"] canvas { object-fit: cover; object-position: 30% center; }
+    }
+    html[data-launcher] #splash::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      background:
+        linear-gradient(90deg, #060a13ed 6%, #070d17c9 33%, #060b1480 68%, #050912b0),
+        url(../v5/ring-backdrop.png) center / cover;
+      filter: blur(9px) saturate(.74);
+      opacity: var(--desktop-backdrop, 0);
+    }
+    html[data-launcher] canvas {
+      position: relative;
+      opacity: calc(1 - var(--desktop-backdrop, 0));
+    }
+    html[data-launcher] #splash[data-native-handoff]::before,
+    html[data-launcher] #splash[data-native-handoff] canvas { transition: opacity .24s ease-out; }
+    html[data-launcher] :is(header, nav, #workspace, #start, #skip, #description, #progress) { display: none; }
+  </style>
+  <script>
+    if (location.search === '?desktop' && window.chrome?.webview) {
+      document.documentElement.dataset.launcher = '';
+    }
+  </script>
+  <script defer src="../v3/mark.js"></script>
+  <script defer src="../v6-voice-preview/voice.js"></script>
+  <script defer src="../v6-voice-preview/stereo-scan.js"></script>
+  <script defer src="sound.js"></script>
+  <script defer src="../v6-voice-preview/motion.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Codex 启动动画</h1>
+      <span class="meta">深空导航 · 16.5 秒</span>
+    </header>
+    <section id="stage" aria-label="启动动画预览" data-state="idle">
+      <div id="workspace" inert aria-hidden="true">
+        <div id="workspace-backdrop" aria-hidden="true"></div>
+        <aside aria-label="工作区">
+          <span class="workspace-label">工作区</span>
+          <span class="workspace-item">新对话</span>
+        </aside>
+        <div class="chat">
+          <h2>开始新对话</h2>
+          <textarea id="composer" aria-label="输入消息" placeholder="描述你想完成的任务"></textarea>
+        </div>
+      </div>
+      <div id="splash" aria-hidden="true">
+        <canvas id="frame" width="1280" height="720"></canvas>
+        <div id="progress"><span></span></div>
+      </div>
+      <button type="button" id="start">带声音播放</button>
+      <button type="button" id="skip" hidden>跳过</button>
+    </section>
+    <nav aria-label="播放控制">
+      <div class="mixes" role="group" aria-label="声音版本">
+        <button type="button" data-mix="a" aria-pressed="true">A · 连续扫频</button>
+        <button type="button" data-mix="b" aria-pressed="false">B · 双向扫场</button>
+        <button type="button" data-mix="c" aria-pressed="false">C · 低频成形</button>
+        <button type="button" data-mix="d" aria-pressed="false">D · 立体扫描（重做）</button>
+      </div>
+      <div class="transport">
+        <button type="button" id="audio-toggle">静音</button>
+        <button type="button" id="replay">重播</button>
+      </div>
+    </nav>
+    <p id="description"></p>
+    <span id="announcement" class="sr-only" role="status"></span>
+  </main>
+</body>
+</html>

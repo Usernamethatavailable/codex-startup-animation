@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex 启动动画 · 收尾原型 v0.5</title>
+  <style>
+    :root { color-scheme: dark; color: #e6edf5; background: #080b10; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1312px; margin: auto; padding: 25px 24px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 7px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 620; }
+    .meta, #description { color: #a8b6c3; font-size: 14px; }
+    #stage { position: relative; isolation: isolate; background: #02050b; aspect-ratio: 16 / 9; border: 1px solid #29353f; overflow: hidden; }
+    #splash { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #workspace {
+      position: absolute; inset: 0; display: grid;
+      grid-template-columns: minmax(126px, 17.5%) 1fr;
+      background: #080c14; color: #e9edf4;
+    }
+    #workspace-backdrop {
+      position: absolute; inset: 0; pointer-events: none;
+      background: url(ring-backdrop.png) center / cover no-repeat;
+      filter: blur(5px) saturate(.78); opacity: .4;
+    }
+    #workspace[data-landing="focus"] #workspace-backdrop { filter: blur(3px) saturate(.84); opacity: .42; }
+    #workspace[data-landing="sweep"] #workspace-backdrop { filter: blur(6px) saturate(.75); opacity: .36; }
+    #workspace aside { position: relative; padding: clamp(12px, 2vw, 26px); background: #0d111bcf; border-right: 1px solid #242d3b; }
+    .workspace-label { font-size: 12px; color: #a7b2c0; }
+    .workspace-item { display: block; margin-top: 10px; padding: 7px 9px; border-radius: 5px; background: #232b36; font-size: 13px; }
+    .chat { position: relative; display: grid; align-content: center; justify-items: center; gap: clamp(8px, 1.3vw, 15px); padding: 12px; }
+    .chat h2 { margin: 0; font-size: clamp(13px, 1.7vw, 23px); font-weight: 550; }
+    .chat textarea {
+      color: inherit; background: #151a24eb; border: 1px solid #394654; border-radius: 10px;
+      width: min(82%, 548px); min-height: clamp(42px, 6vw, 70px); resize: none;
+      padding: clamp(8px, 1.2vw, 14px); font: inherit; font-size: clamp(11px, 1.3vw, 15px);
+    }
+    .chat textarea:focus-visible { outline: 2px solid #8fc2df; outline-offset: 1px; }
+    button {
+      min-height: 40px; padding: 8px 13px; border: 1px solid #3b4b5a; border-radius: 5px;
+      color: #e7eff5; background: #18212b; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: #263749; }
+    button:focus-visible { outline: 2px solid #a2d9ff; outline-offset: 2px; }
+    #skip { position: absolute; z-index: 2; top: clamp(7px, 1.6vw, 20px); right: clamp(7px, 1.6vw, 20px); background: #0a131cdd; }
+    #skip:hover { background: #21384b; }
+    #start {
+      position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      padding: 9px 20px; color: #eff7ff; background: #101b28ef; border-color: #8ab7d5;
+      box-shadow: 0 0 28px #32659746; white-space: nowrap;
+    }
+    #start:hover { background: #243e55; }
+    #progress { position: absolute; inset: auto 0 0; height: 2px; background: #334a5a58; }
+    #progress span { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; background: #8dd4f3; }
+    #handoff-line {
+      position: absolute; z-index: 1; top: 0; bottom: 0; width: 1px;
+      background: #ace3ff; box-shadow: 0 0 15px #6cbcff; pointer-events: none; opacity: 0;
+    }
+    #signal {
+      position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); pointer-events: none;
+      color: #dbe9f1; font-size: clamp(10px, 1.38vw, 16px); font-weight: 550;
+      letter-spacing: .13em; text-shadow: 0 1px 9px #000, 0 1px 9px #000; white-space: nowrap;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+    nav button[aria-pressed="true"] { background: #d7ebf9; color: #0c1824; border-color: #d7ebf9; }
+    nav small { margin-left: 5px; opacity: .76; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .transport { margin-left: auto; display: flex; gap: 8px; }
+    #description { margin: 10px 0 0; line-height: 1.65; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 680px) {
+      main { padding: 17px 12px; }
+      .transport { margin-left: 0; }
+    }
+    @media (max-width: 470px) {
+      #workspace { grid-template-columns: 79px 1fr; }
+      #workspace aside { padding: 9px 6px; }
+      .workspace-item { font-size: 10px; padding: 5px 3px; }
+      .chat textarea { width: 94%; }
+    }
+  </style>
+  <script defer src="../v3/mark.js"></script>
+  <script defer src="voice.js"></script>
+  <script defer src="sound.js"></script>
+  <script defer src="motion.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Codex 启动动画</h1>
+      <span class="meta">收尾原型 v0.5 · 16:9</span>
+    </header>
+    <section id="stage" aria-label="启动动画预览" data-state="idle">
+      <div id="workspace" inert aria-hidden="true">
+        <div id="workspace-backdrop" aria-hidden="true"></div>
+        <aside aria-label="工作区">
+          <span class="workspace-label">工作区</span>
+          <span class="workspace-item">新对话</span>
+        </aside>
+        <div class="chat">
+          <h2>开始新对话</h2>
+          <textarea id="composer" aria-label="输入消息" placeholder="描述你想完成的任务"></textarea>
+        </div>
+      </div>
+      <div id="splash" aria-hidden="true">
+        <canvas id="frame" width="1280" height="720"></canvas>
+        <span id="signal" lang="en"></span>
+        <div id="progress"><span></span></div>
+      </div>
+      <div id="handoff-line" aria-hidden="true"></div>
+      <button type="button" id="start">带声音播放</button>
+      <button type="button" id="skip" hidden>跳过</button>
+    </section>
+    <nav aria-label="选择动画">
+      <button type="button" data-scene="dim" aria-pressed="true">A 暗场接续 <small>15 秒</small></button>
+      <button type="button" data-scene="focus" aria-pressed="false">B 同景淡入 <small>15 秒</small></button>
+      <button type="button" data-scene="sweep" aria-pressed="false">C 扫线接管 <small>15 秒</small></button>
+      <div class="transport">
+        <button type="button" id="audio-toggle">静音</button>
+        <button type="button" id="replay">重播</button>
+      </div>
+    </nav>
+    <p id="description"></p>
+    <span id="announcement" class="sr-only" role="status"></span>
+  </main>
+</body>
+</html>

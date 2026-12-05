@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex 启动动画原型</title>
+<style>
+  :root { color-scheme: dark; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #edf0f4; background: #0e1013; }
+  main { max-width: 1136px; padding: 32px 24px 24px; margin: auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: clamp(20px, 3vw, 26px); font-weight: 620; }
+  .meta, #description { color: #aeb6c0; font-size: 14px; }
+  #stage { aspect-ratio: 16 / 9; overflow: hidden; position: relative; isolation: isolate; background: #000; border: 1px solid #313842; }
+  #stage[data-scene="b"] { background: #020b14; }
+  #stage[data-scene="c"] { background: #efeae3; color: #111; }
+  .art, .piece, .pulse, .scanner { position: absolute; inset: 0; }
+  .art, .piece { background: var(--art) center / cover no-repeat; }
+  #stage[data-scene="a"] { --art: url(a-interlock.png); }
+  #stage[data-scene="b"] { --art: url(b-array.png); }
+  #stage[data-scene="c"] { --art: url(c-verification.png); }
+  .piece, .pulse, .scanner { display: none; }
+  #stage[data-scene="a"] .art { animation: join 5s both; }
+  #stage[data-scene="a"] .piece { display: block; clip-path: var(--cut); animation: assemble 5s both; }
+  .piece:nth-child(2) { --cut: polygon(50% 50%, 31% 0, 69% 0); --x: 0; --y: -18%; }
+  .piece:nth-child(3) { --cut: polygon(50% 50%, 69% 0, 100% 0, 100% 50%); --x: 10%; --y: -9%; }
+  .piece:nth-child(4) { --cut: polygon(50% 50%, 100% 50%, 100% 100%, 69% 100%); --x: 10%; --y: 9%; }
+  .piece:nth-child(5) { --cut: polygon(50% 50%, 69% 100%, 31% 100%); --x: 0; --y: 18%; }
+  .piece:nth-child(6) { --cut: polygon(50% 50%, 31% 100%, 0 100%, 0 50%); --x: -10%; --y: 9%; }
+  .piece:nth-child(7) { --cut: polygon(50% 50%, 0 50%, 0 0, 31% 0); --x: -10%; --y: -9%; }
+  #stage[data-scene="b"] .art { animation: map 5s both; }
+  #stage[data-scene="b"] .pulse { display: block; inset: 18% 7% 23%; border: 1px solid #8ad9ff; border-radius: 50%; box-shadow: 0 0 20px #5cbdff55; animation: pulse 5s both; }
+  #stage[data-scene="c"] .art { animation: verify 5s both; }
+  #stage[data-scene="c"] .scanner { display: block; width: 1px; background: #404747; box-shadow: 0 0 10px 2px #fff8; animation: scan 5s both; }
+  .status { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 8%; text-align: center; pointer-events: none; }
+  .phase { grid-area: 1 / 1; font: 500 clamp(9px, 1.4vw, 13px) ui-monospace, Consolas, monospace; letter-spacing: .26em; color: #b6c6d4; animation: phase 5s both; }
+  .ready { grid-area: 1 / 1; font: 650 clamp(13px, 2.4vw, 28px) ui-monospace, Consolas, monospace; letter-spacing: .33em; padding-left: .33em; animation: ready 5s both; }
+  #stage[data-scene="c"] .phase { color: #3b4144; }
+  @keyframes assemble {
+    0%, 5% { opacity: 0; transform: translate(var(--x), var(--y)); }
+    16% { opacity: .68; }
+    36%, 43% { opacity: 1; transform: translate(0, 0); }
+    44%, 100% { opacity: 0; transform: translate(0, 0); }
+  }
+  @keyframes join { 0%, 42% { opacity: 0; } 44%, 100% { opacity: 1; } }
+  @keyframes map {
+    0% { opacity: 0; clip-path: ellipse(2% 3% at 50% 46%); }
+    14% { opacity: 1; clip-path: ellipse(8% 12% at 50% 46%); }
+    48%, 100% { opacity: 1; clip-path: ellipse(78% 77% at 50% 46%); }
+  }
+  @keyframes pulse {
+    0%, 12% { opacity: 0; transform: scale(.06); }
+    20% { opacity: .75; }
+    43%, 100% { opacity: 0; transform: scale(1.25); }
+  }
+  @keyframes verify { 0%, 10% { clip-path: inset(0 100% 0 0); } 51%, 100% { clip-path: inset(0); } }
+  @keyframes scan {
+    0%, 10% { opacity: 0; transform: translateX(0); left: 0; }
+    18% { opacity: .65; }
+    50% { opacity: .65; left: 100%; }
+    52%, 100% { opacity: 0; left: 100%; }
+  }
+  @keyframes phase { 0%, 12%, 59%, 100% { opacity: 0; } 18%, 48% { opacity: 1; } }
+  @keyframes ready { 0%, 58% { opacity: 0; transform: translateY(5px); } 65%, 100% { opacity: 1; transform: none; } }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 16px; }
+  button { font: inherit; font-size: 14px; color: #e1e7ef; background: #191d23; border: 1px solid #333a45; border-radius: 6px; padding: 8px 13px; min-height: 40px; cursor: pointer; }
+  button:hover { background: #222a35; }
+  button[aria-pressed="true"] { background: #d9e8f8; color: #101923; border-color: #d9e8f8; }
+  button:focus-visible { outline: 2px solid #9ccfff; outline-offset: 3px; }
+  #replay { margin-left: auto; }
+  #description { margin: 12px 0 0; line-height: 1.6; }
+  @media (max-width: 540px) {
+    main { padding: 20px 12px; }
+    #replay { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #stage[data-scene] * { animation-duration: 1ms; animation-delay: 0ms; }
+  }
+</style>
+<main>
+  <header><h1>Codex 启动动画原型</h1><span class="meta">16:9 · 每版 5 秒 · 无声</span></header>
+  <div id="stage" role="img" aria-label="A 机械闭锁的启动动画"></div>
+  <div class="controls" aria-label="选择动画">
+    <button type="button" data-scene="a" aria-pressed="true">A 机械闭锁</button>
+    <button type="button" data-scene="b" aria-pressed="false">B 指挥阵列</button>
+    <button type="button" data-scene="c" aria-pressed="false">C 白室校验</button>
+    <button type="button" id="replay">重播</button>
+  </div>
+  <p id="description" aria-live="polite"></p>
+</main>
+<template id="animation">
+  <div class="art"></div>
+  <div class="piece"></div><div class="piece"></div><div class="piece"></div>
+  <div class="piece"></div><div class="piece"></div><div class="piece"></div>
+  <div class="pulse"></div><div class="scanner"></div>
+  <div class="status"><span class="phase"></span><span class="ready">CODEX</span></div>
+</template>
+<script>
+  const scenes = {
+    a: { label: 'A 机械闭锁', phase: 'CORE ALIGNMENT', description: '六段金属向中心归位，闭合后画面静止。' },
+    b: { label: 'B 指挥阵列', phase: 'ARRAY SYNC', description: '核心先亮，冷蓝光沿轨道向外扫过，节点逐圈接通。' },
+    c: { label: 'C 白室校验', phase: 'SYSTEM CHECK', description: '扫描线穿过白色仪器界面，黑色标志随校验显现。' }
+  };
+  const stage = document.querySelector('#stage');
+  const description = document.querySelector('#description');
+  const animation = document.querySelector('#animation');
+  const choices = [...document.querySelectorAll('button[data-scene]')];
+  for (const path of ['a-interlock.png', 'b-array.png', 'c-verification.png']) {
+    const art = new Image();
+    art.src = path;
+  }
+
+  function play(scene) {
+    const option = scenes[scene];
+    stage.dataset.scene = scene;
+    stage.setAttribute('aria-label', option.label + '的启动动画');
+    const frame = animation.content.cloneNode(true);
+    frame.querySelector('.phase').textContent = option.phase;
+    stage.replaceChildren(frame);
+    description.textContent = option.description;
+    for (const button of choices) {
+      button.setAttribute('aria-pressed', String(button.dataset.scene === scene));
+    }
+  }
+
+  for (const button of choices) {
+    button.addEventListener('click', () => play(button.dataset.scene));
+  }
+  document.querySelector('#replay').addEventListener('click', () => play(stage.dataset.scene || 'a'));
+  play('a');
+</script>
+</html>
